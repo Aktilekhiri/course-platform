@@ -8,6 +8,12 @@
   var CATS=[['IT','ИТ','IT'],['Math','Математика','Math'],['Exams','Экзамены','Exams'],['Language','Языки','Languages'],['Other','Другое','Other']];
   var LANGS=[['ru','Русский','Russian'],['en','English','English'],['ky','Кыргызча','Kyrgyz'],['other','Другой','Other']];
   function note(t,bad){var n=$('cst'); if(!n) return; n.textContent=t; n.style.color=bad?'var(--bad,#ff8a8a)':'inherit'}
+  // Плавающее уведомление: видно на любом месте страницы (aria-live для скринридеров).
+  function toast(t,bad){var n=document.getElementById('ng-toast'); if(!n){n=document.createElement('div'); n.id='ng-toast'; n.setAttribute('role','status'); n.setAttribute('aria-live','polite'); document.body.appendChild(n)}
+    n.textContent=(bad?'✕ ':'✓ ')+t; n.className=(bad?'bad ':'')+'on'; clearTimeout(n._t); n._t=setTimeout(function(){n.className=bad?'bad':''},3500)}
+  // Кнопка: «Сохраняю…» → «✓ Сохранено» / возврат при ошибке.
+  function busy(b){var lbl=b.textContent; b.disabled=true; b.textContent=tr('Сохраняю…','Saving…'); b.classList.add('wait');
+    return function(ok,keep){b.classList.remove('wait'); b.disabled=!!keep; if(ok){b.textContent=tr('✓ Сохранено','✓ Saved'); b.classList.add('done'); setTimeout(function(){b.textContent=lbl; b.classList.remove('done')},2200)} else b.textContent=lbl}}
   function field(label,name,val,kind,max){
     var l=el('label'); l.appendChild(document.createTextNode(label));
     var i=el(kind==='area'?'textarea':'input'); i.name=name; i.maxLength=max||200; i.value=val||''; if(kind==='area') i.rows=6; l.appendChild(i); return l}
@@ -59,7 +65,7 @@
       var sv=el('button','btn',tr('Сохранить курс','Save course')); sv.type='submit'; cf.appendChild(sv);
       Array.prototype.forEach.call(cf.elements,function(e){e.disabled=locked});
       cf.onsubmit=function(e){e.preventDefault(); var v=vals(cf);
-        sb.from('courses').update(Object.assign({title_ru:v.title_ru||null,title_en:v.title_en||null,description_ru:v.description_ru||null,description_en:v.description_en||null,category:v.category,language:v.language},('syllabus_ru' in c)?{syllabus_ru:v.syllabus_ru||null,syllabus_en:v.syllabus_en||null}:{})).eq('id',id).then(function(x){note(x.error?tr('Не удалось сохранить.','Could not save.'):tr('Сохранено.','Saved.'),!!x.error)})};
+        var done=busy(sv); sb.from('courses').update(Object.assign({title_ru:v.title_ru||null,title_en:v.title_en||null,description_ru:v.description_ru||null,description_en:v.description_en||null,category:v.category,language:v.language},('syllabus_ru' in c)?{syllabus_ru:v.syllabus_ru||null,syllabus_en:v.syllabus_en||null}:{})).eq('id',id).then(function(x){var msg=x.error?tr('Не удалось сохранить.','Could not save.'):tr('Сохранено.','Saved.'); done(!x.error,locked); toast(msg,!!x.error); note(msg,!!x.error)})};
       // status actions
       var sa=$('sa'); sa.textContent=''; var s=ST[c.status]; sa.appendChild(el('span','badge '+s[2],s[en()?1:0]));
       function act(label,to,primary){var b=el('button','btn sm'+(primary?'':' ghost'),label); b.addEventListener('click',function(){sb.from('courses').update({status:to}).eq('id',id).then(function(x){if(x.error) note(tr('Не удалось сменить статус.','Could not change the status.'),1); else location.reload()})}); sa.appendChild(b)}
@@ -83,7 +89,7 @@
         f.onsubmit=function(e){e.preventDefault(); var v=vals(f);
           if(v.video_url&&!yt(v.video_url)){note(tr('Нужна ссылка на YouTube.','A YouTube link is required.'),1);return}
           var o={}; MF.forEach(function(k){o[k[0]]=v[k[0]]||null}); if(v.video_url) o.video_url='https://youtu.be/'+yt(v.video_url);
-          sb.from('modules').update(o).eq('id',m.id).then(function(r2){note(r2.error?tr('Не удалось сохранить модуль.','Could not save the module.'):tr('Модуль сохранён.','Module saved.'),!!r2.error)})};
+          var done=busy(b); sb.from('modules').update(o).eq('id',m.id).then(function(r2){done(!r2.error,locked); var msg=r2.error?tr('Не удалось сохранить модуль.','Could not save the module.'):tr('Модуль сохранён.','Module saved.'); note(msg,!!r2.error); toast(msg,!!r2.error)})};
         x.addEventListener('click',function(){ if(!confirm(tr('Удалить модуль «','Delete module “')+(m.title_ru||m.title_en||'')+tr('»? Это нельзя отменить.','”? This cannot be undone.'))) return;
           sb.from('modules').delete().eq('id',m.id).then(function(r2){if(r2.error) note(tr('Не удалось удалить.','Could not delete.'),1); else location.reload()})});
         d.appendChild(f); box.appendChild(d);
