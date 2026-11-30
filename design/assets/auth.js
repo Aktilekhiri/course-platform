@@ -34,12 +34,32 @@
     }
   });
 
-  var ROLE={student:['Студент','Student'],instructor:['Преподаватель','Instructor'],admin:['Администратор','Admin']};
+  var ROLE={student:['Студент','Student'],instructor:['Преподаватель','Instructor'],guest:['Гость','Guest'],admin:['Администратор','Admin']};
 
   var CV=C.consentVersion||'v1';
   function pending(){try{return localStorage.getItem('ng-consent-pending')===CV}catch(e){return false}}
   function clearPending(){try{localStorage.removeItem('ng-consent-pending')}catch(e){}}
   function record(u,done){sb.from('consent_log').insert({user_id:u.id,consent_version:CV,policy_version:CV,status:'given'}).then(function(){clearPending();if(done) done()})}
+  // Выбор роли при первом входе. Если миграция 011 ещё не применена, запрос вернёт ошибку и окно не покажется.
+  function roleGate(u){
+    sb.from('profiles').select('role_chosen').eq('id',u.id).maybeSingle().then(function(r){
+      if(r.error||!r.data||r.data.role_chosen!==false) return;
+      var o=document.createElement('div'); o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true'); o.style.cssText='position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.6);overflow:auto';
+      var c=document.createElement('div'); c.className='glass pad'; c.style.cssText='max-width:520px;width:100%;display:grid;gap:12px;background:var(--bg,#0b1220)';
+      var h=document.createElement('h2'); h.style.margin='0'; h.textContent=en()?'Who are you here?':'Кто вы на NextGen?';
+      var m=document.createElement('p'); m.className='muted'; m.style.margin='0'; m.setAttribute('role','status');
+      var R=[['instructor','Преподаватель','Teacher','Создаёте курсы и проверяете работы. Курс виден всем только после проверки администратором.','You create courses and review work. A course becomes public only after an admin approves it.'],
+             ['student','Студент','Student','Проходите курсы, сдаёте задания, получаете сертификат.','You take courses, submit tasks and get a certificate.'],
+             ['guest','Гость','Guest','Только смотрите курсы. Без записи на курс и без заданий.','You only browse courses. No enrolment and no tasks.']];
+      var btns=R.map(function(x){var b=document.createElement('button'); b.type='button'; b.className='btn ghost'; b.style.cssText='display:grid;gap:4px;text-align:left;justify-content:stretch;height:auto;padding:14px 16px';
+        var t=document.createElement('b'); t.style.fontSize='17px'; t.textContent=en()?x[2]:x[1]; var d=document.createElement('span'); d.style.cssText='font-weight:400;opacity:.8'; d.textContent=en()?x[4]:x[3]; b.appendChild(t); b.appendChild(d);
+        b.onclick=function(){btns.forEach(function(q){q.disabled=true}); m.style.color='inherit'; m.textContent=en()?'Saving…':'Сохраняю…';
+          sb.rpc('choose_role',{r:x[0]}).then(function(y){ if(y.error){btns.forEach(function(q){q.disabled=false}); m.style.color='var(--bad,#ff8a8a)'; m.textContent=en()?'Could not save the role. Try again.':'Не удалось сохранить роль. Попробуйте ещё раз.'} else location.reload() })};
+        return b});
+      var n=document.createElement('small'); n.className='muted'; n.textContent=en()?'You can change this later.':'Роль можно будет сменить позже.';
+      [h].concat(btns,[m,n]).forEach(function(e){c.appendChild(e)}); o.appendChild(c); document.body.appendChild(o);
+    });
+  }
   function overlay(u){
     var o=document.createElement('div'); o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true'); o.style.cssText='position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.6)';
     var c=document.createElement('div'); c.className='glass pad'; c.style.cssText='max-width:480px;display:grid;gap:14px;background:var(--bg,#0b1220)';
@@ -52,7 +72,7 @@
     var r=document.createElement('div'); r.className='btns';
     var ok=document.createElement('button'); ok.className='btn'; ok.textContent=en()?'Accept and continue':'Принять и продолжить';
     var no=document.createElement('button'); no.className='btn ghost'; no.textContent=en()?'Sign out':'Выйти';
-    ok.onclick=function(){ if(!k.checked){m.textContent=en()?'Tick the box to continue.':'Отметьте согласие, чтобы продолжить.';return} ok.disabled=true; record(u,function(){o.remove()}) };
+    ok.onclick=function(){ if(!k.checked){m.textContent=en()?'Tick the box to continue.':'Отметьте согласие, чтобы продолжить.';return} ok.disabled=true; record(u,function(){o.remove(); roleGate(u)}) };
     no.onclick=function(){sb.auth.signOut().then(function(){location.href='index.html'})};
     r.appendChild(ok); r.appendChild(no); [h,l,m,r].forEach(function(x){c.appendChild(x)}); o.appendChild(c); document.body.appendChild(o); k.focus();
   }
@@ -61,8 +81,8 @@
     sb.from('consent_log').select('status,consent_version').eq('user_id',u.id).order('given_at',{ascending:false}).limit(1).then(function(r){
       if(r.error) return;
       var l=r.data&&r.data[0];
-      if(l&&l.status==='given'&&l.consent_version===CV) return;
-      if(pending()) record(u); else overlay(u);
+      if(l&&l.status==='given'&&l.consent_version===CV){roleGate(u);return}
+      if(pending()) record(u,function(){roleGate(u)}); else overlay(u);
     });
   }
   var cbs=[], me=null; window.NG={sb:sb,onUser:function(f){me?f(me.u,me.role):cbs.push(f)}};
