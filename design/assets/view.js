@@ -21,6 +21,9 @@
       if(m=/^(\s*)([-*]|\d+\.)\s+(.*)/.exec(l)){var ind=Math.min(Math.floor(m[1].length/2),3)*18, r=el('div'); r.style.cssText='position:relative;display:block;margin:4px 0;padding-left:'+(ind+26)+'px'; var mk=el('span',null,m[2].length>1?m[2]:'•'); mk.style.cssText='position:absolute;left:'+ind+'px;top:0'; r.appendChild(mk); lk(r,m[3]); box.appendChild(r); return}
       box.appendChild(lk(el('p'),l.trim()))})}
   var again=[]; document.addEventListener('click',function(e){if(e.target.closest('[data-act=lang]')) setTimeout(function(){again.forEach(function(f){f()})},0)});
+  var M=window.NGM||{}, ico=function(id){return '<svg class="ico" aria-hidden="true"><use href="#i-'+id+'"/></svg>'};
+  var go=function(d){try{sessionStorage.setItem('ng-slide',d)}catch(e){}};  // 09: direction of the next lesson page
+  var mods=function(n){var a=n%10,b=n%100; return en()?(n===1?'module':'modules'):(a===1&&b!==11?'модуль':a>=2&&a<=4&&(b<12||b>14)?'модуля':'модулей')};
   function fail(box,ru,e){box.textContent=''; box.appendChild(el('p','muted',tr(ru,e)))}
 
   if($('dyn')) sb.from('courses').select('slug,title_ru,title_en,description_ru,description_en').eq('status','published').order('created_at',{ascending:false}).then(function(r){
@@ -35,16 +38,26 @@
     return get(base+',syllabus_ru,syllabus_en').then(function(r){return r.error?get(base):r})})().then(function(r){
     var c=r.data, box=$('cv'); if(!c){fail(box,'Курс не найден.','Course not found.');return}
     var ms=(c.modules||[]).sort(function(a,b){return a.position-b.position});
+    var me={u:null,done:{}}, counted={};
+    NG.onUser(function(u){me.u=u; if(!ms.length) return; sb.from('submissions').select('module_id').eq('user_id',u.id).in('status',['accepted','ai_accepted']).in('module_id',ms.map(function(m){return m.id})).then(function(x){(x.data||[]).forEach(function(y){me.done[y.module_id]=1}); draw()})});
+    function num(v,key){var b=el('b',null,counted[key]||!M.count?String(v):'0'); b.style.cssText='font:800 clamp(22px,4vw,30px)/1 "Unbounded","Onest",sans-serif;color:var(--acc)'; if(!counted[key]&&M.count){counted[key]=1; setTimeout(function(){M.count(b,v)},150)} return b}
     function draw(){box.textContent='';
       box.appendChild(el('h1',null,pick(c,'title'))).style.cssText='font-size:clamp(24px,4vw,36px);margin:0';
       box.appendChild(el('p','muted',pick(c,'description')));
+      if(ms.length){var stat=el('div','glass pad'); stat.style.cssText='margin:16px 0;display:grid;gap:4px';   // 03: counters + progress
+        var l1=el('div'); l1.style.cssText='display:flex;align-items:baseline;gap:10px;flex-wrap:wrap'; l1.appendChild(num(ms.length,'m')); l1.appendChild(el('span','muted',mods(ms.length))); stat.appendChild(l1);
+        if(me.u){var k=ms.filter(function(m){return me.done[m.id]}).length, l2=el('div'); l2.style.cssText='display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:8px';
+          l2.appendChild(el('span','muted',tr('Принято','Accepted'))); l2.appendChild(num(k,'k')); l2.appendChild(el('span','muted',tr('из ','of ')+ms.length)); stat.appendChild(l2);
+          var bar=el('div','ng-bar'), fill=el('i'); bar.appendChild(fill); stat.appendChild(bar); requestAnimationFrame(function(){requestAnimationFrame(function(){fill.style.width=Math.round(100*k/ms.length)+'%'})})}
+        box.appendChild(stat)}
       var d=el('details','glass pad'); d.id='syllabus'; d.style.margin='16px 0'; var sm=el('summary',null,'Syllabus'); sm.style.cssText='cursor:pointer;font:700 18px "Unbounded","Onest",sans-serif'; d.appendChild(sm);
       var sb2=el('div'); d.appendChild(sb2); var sy=pick(c,'syllabus');
       if(c.slug==='website-with-ai'||(q.get('c')==='website-with-ai')){var pr=el('p',null,tr('Полный Syllabus курса в PDF: цели, содержание, оценивание, политика курса.','The full course Syllabus as a PDF: goals, content, grading, course policy.')); sb2.appendChild(pr); var pa=el('a','btn',tr('Открыть Syllabus (PDF)','Open Syllabus (PDF)')); pa.href='assets/Syllabus-Website-with-AI-'+(en()?'EN':'RU')+'.pdf'; pa.target='_blank'; pa.rel='noopener'; sb2.appendChild(pa); d.open=true} else if(sy) syl(sb2,sy); else sb2.appendChild(el('p','muted',tr('Преподаватель пока не добавил Syllabus.','The instructor has not added a Syllabus yet.')));
       box.appendChild(d); if(location.hash==='#syllabus'){d.open=true; setTimeout(function(){d.scrollIntoView()},0)}
-      var l=el('div','list'); ms.forEach(function(m,i){var a=el('a','row'); a.href='l.html?m='+m.id; a.style.textDecoration='none'; var g=el('div','grow'); g.appendChild(el('b',null,(i+1)+'. '+pick(m,'title'))); a.appendChild(g); l.appendChild(a)});
+      var l=el('div','list'); ms.forEach(function(m,i){var a=el('a','row'); a.href='l.html?m='+m.id; a.style.textDecoration='none'; a.addEventListener('click',function(){go('r')}); var g=el('div','grow'); g.appendChild(el('b',null,(i+1)+'. '+pick(m,'title'))); a.appendChild(g);
+        if(me.done[m.id]){var ck=el('span'); ck.innerHTML=ico('check'); ck.style.cssText='color:var(--good);display:inline-flex'; ck.title=tr('Практика принята','Practice accepted'); a.appendChild(ck)} l.appendChild(a)});
       box.appendChild(l);
-      if(ms.length){var b=el('a','btn',tr('Начать','Start')); b.href='l.html?m='+ms[0].id; b.style.marginTop='16px'; b.addEventListener('click',function(){
+      if(ms.length){var b=el('a','btn',tr('Начать','Start')); b.href='l.html?m='+ms[0].id; b.style.marginTop='16px'; b.addEventListener('click',function(){go('r');
         NG.onUser(function(u){sb.from('enrollments').upsert({user_id:u.id,course_id:c.id},{ignoreDuplicates:true})}) }); box.appendChild(b)}
       else box.appendChild(el('p','muted',tr('Модули скоро появятся.','Modules are coming soon.')));
     }
@@ -55,7 +68,7 @@
     var m=r.data, box=$('lv'); if(!m){fail(box,'Урок не найден.','Lesson not found.');return}
     sb.from('modules').select('id,position').eq('course_id',m.course_id).order('position').then(function(s){
       var ids=(s.data||[]).map(function(x){return x.id}), i=ids.indexOf(m.id);
-      var st={u:null,role:null,acc:{}};
+      var st={u:null,role:null,acc:{}}, dir=null; try{dir=sessionStorage.getItem('ng-slide'); sessionStorage.removeItem('ng-slide')}catch(e){}
       function bypass(){return st.role==='admin'||(st.u&&m.courses.owner_id===st.u.id)}
       function draw(){box.textContent='';
         var back=el('a','muted','← '+pick(m.courses,'title')); back.href='c.html?c='+encodeURIComponent(m.courses.slug); box.appendChild(back);
@@ -70,9 +83,13 @@
         box.appendChild(NG.practice?NG.practice(m,st.u,function(ok){if(ok&&!st.acc[m.id]){st.acc[m.id]=1; draw()}}):el('span'));
         var ok=bypass()||st.acc[m.id];
         var nav=el('div','btns'); nav.style.marginTop='16px';
-        if(i>0){var p=el('a','btn ghost',tr('Назад','Back')); p.href='l.html?m='+ids[i-1]; nav.appendChild(p)}
-        if(i>=0&&i<ids.length-1){var n=el('a','btn',tr('Дальше','Next')); if(ok){n.href='l.html?m='+ids[i+1]} else {n.setAttribute('aria-disabled','true'); n.style.opacity='.5'; n.style.pointerEvents='none'; n.title=tr('Сначала сдайте практику','Submit the practice first')} nav.appendChild(n)}
+        if(i>0){var p=el('a','btn ghost',tr('Назад','Back')); p.href='l.html?m='+ids[i-1]; p.addEventListener('click',function(){go('l')}); nav.appendChild(p)}
+        if(i>=0&&i<ids.length-1){var n; if(ok){n=el('a','btn',tr('Дальше','Next')); n.href='l.html?m='+ids[i+1]; n.addEventListener('click',function(){go('r')})}
+          else {n=el('button','btn'); n.type='button'; n.setAttribute('aria-label',tr('Дальше закрыто: сначала сдайте практику','Next is locked: submit the practice first')); n.style.opacity='.6'; var short=tr('Дальше','Next')+' '+ico('lock'), long=short+'<span class="more">'+tr(' · сначала сдайте практику',' · submit the practice first')+'</span>', open=false;   // 08
+            n.innerHTML=short; n.setAttribute('aria-expanded','false'); n.onclick=function(){open=!open; n.setAttribute('aria-expanded',String(open)); (M.expand||function(b,h){b.innerHTML=h})(n,open?long:short)}}
+          nav.appendChild(n)}
         box.appendChild(nav);
+        if(dir){box.classList.add(dir==='l'?'ng-in-l':'ng-in-r'); dir=null}
       }
       NG.onUser(function(u,role){st.u=u; st.role=role;
         sb.from('submissions').select('module_id').eq('user_id',u.id).in('status',['accepted','ai_accepted']).then(function(r){(r.data||[]).forEach(function(x){st.acc[x.module_id]=1}); draw()})});

@@ -12,8 +12,33 @@
   function toast(t,bad){var n=document.getElementById('ng-toast'); if(!n){n=document.createElement('div'); n.id='ng-toast'; n.setAttribute('role','status'); n.setAttribute('aria-live','polite'); document.body.appendChild(n)}
     n.textContent=(bad?'✕ ':'✓ ')+t; n.className=(bad?'bad ':'')+'on'; clearTimeout(n._t); n._t=setTimeout(function(){n.className=bad?'bad':''},3500)}
   // Кнопка: «Сохраняю…» → «✓ Сохранено» / возврат при ошибке.
-  function busy(b){var lbl=b.textContent; b.disabled=true; b.textContent=tr('Сохраняю…','Saving…'); b.classList.add('wait');
-    return function(ok,keep){b.classList.remove('wait'); b.disabled=!!keep; if(ok){b.textContent=tr('✓ Сохранено','✓ Saved'); b.classList.add('done'); setTimeout(function(){b.textContent=lbl; b.classList.remove('done')},2200)} else b.textContent=lbl}}
+  var M=window.NGM||{}, set=function(b,t){M.label?M.label(b,t):b.textContent=t};
+  function busy(b){var lbl=b.textContent; b.disabled=true; set(b,tr('Сохраняю…','Saving…')); b.classList.add('wait');
+    return function(ok,keep){b.classList.remove('wait'); b.disabled=!!keep; if(ok){set(b,tr('✓ Сохранено','✓ Saved')); b.classList.add('done'); setTimeout(function(){set(b,lbl); b.classList.remove('done')},2200)} else set(b,lbl)}}
+  // 10 + 11: modules can be dragged by the handle (or moved with arrow keys); the others make room with a FLIP animation.
+  function reorderable(box,locked,save){
+    var items=function(){return [].slice.call(box.children).filter(function(x){return x.tagName==='DETAILS'&&!x.hidden&&!x.dataset.gone})};
+    var order=function(){return items().map(function(d){return d.dataset.id})};
+    var flip=M.flip||function(e,f){f()};
+    function moveTo(d,idx){var list=items(), others=list.filter(function(x){return x!==d}); flip(list,function(){box.insertBefore(d,others[idx]||null)})}
+    box.addEventListener('pointerdown',function(e){var h=e.target.closest('.drag'); if(!h||locked||e.button>0) return; e.preventDefault(); e.stopPropagation();
+      var d=h.closest('details'), before=order(), y0=e.clientY, top=d.offsetTop; d.classList.add('dragging'); try{h.setPointerCapture(e.pointerId)}catch(x){}
+      function mv(ev){var dy=ev.clientY-y0; d.style.transform='translateY('+dy+'px)';
+        var mid=top+dy+d.offsetHeight/2, others=items().filter(function(x){return x!==d}), idx=0;
+        others.forEach(function(o){if(o.offsetTop+o.offsetHeight/2<mid) idx++});
+        if(items().indexOf(d)!==idx){d.style.transform='none'; var t0=d.offsetTop; flip(others,function(){box.insertBefore(d,others[idx]||null)}); var t1=d.offsetTop; y0+=t1-t0; top=t1; d.style.transform='translateY('+(ev.clientY-y0)+'px)'}}
+      function up(ev){h.removeEventListener('pointermove',mv); h.removeEventListener('pointerup',up); h.removeEventListener('pointercancel',up);
+        var dy=ev.clientY-y0; d.classList.remove('dragging'); d.style.transform='';
+        if(dy&&d.animate&&!(M.still&&M.still())) d.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:280,easing:'cubic-bezier(.22,1,.36,1)'});
+        if(order().join()!==before.join()) save(order(),before)}
+      h.addEventListener('pointermove',mv); h.addEventListener('pointerup',up); h.addEventListener('pointercancel',up)});
+    box.addEventListener('click',function(e){if(e.target.closest('.drag')) e.preventDefault()});   // the handle does not open the card
+    var kt=null, kb=null;
+    box.addEventListener('keydown',function(e){var h=e.target.closest('.drag'); if(!h||locked||(e.key!=='ArrowUp'&&e.key!=='ArrowDown')) return; e.preventDefault();
+      var d=h.closest('details'), i=items().indexOf(d), j=i+(e.key==='ArrowUp'?-1:1); if(j<0||j>=items().length) return;
+      if(!kb) kb=order(); moveTo(d,j); h.focus(); clearTimeout(kt); kt=setTimeout(function(){var b=kb; kb=null; if(order().join()!==b.join()) save(order(),b)},700)});
+    return {items:items, restore:function(ids){var list=items(); flip(list,function(){ids.forEach(function(id){var d=box.querySelector('details[data-id="'+id+'"]'); if(d) box.appendChild(d)})})}};
+  }
   function field(label,name,val,kind,max){
     var l=el('label'); l.appendChild(document.createTextNode(label));
     var i=el(kind==='area'?'textarea':'input'); i.name=name; i.maxLength=max||200; i.value=val||''; if(kind==='area') i.rows=6; l.appendChild(i); return l}
@@ -81,7 +106,9 @@
         ['theory_ru','Теория (RU)','Theory (RU)','area',20000],['theory_en','Теория (EN)','Theory (EN)','area',20000],['practice_ru','Практика (RU)','Practice (RU)','area',5000],['practice_en','Практика (EN)','Practice (EN)','area',5000],
         ['homework_ru','Домашнее задание (RU)','Homework (RU)','area',5000],['homework_en','Домашнее задание (EN)','Homework (EN)','area',5000]];
       ms.forEach(function(m,i){
-        var d=el('details','glass pad'); d.appendChild(el('summary',null,(i+1)+'. '+((en()?m.title_en||m.title_ru:m.title_ru||m.title_en)||'—')));
+        var d=el('details','glass pad'); d.dataset.id=m.id; var sm=el('summary'); sm.style.cssText='display:flex;align-items:center;gap:12px;cursor:pointer';
+        var hd=el('button','drag','⋮⋮'); hd.type='button'; hd.disabled=locked; hd.setAttribute('aria-label',tr('Перетащить модуль (или стрелки ↑ ↓)','Drag the module (or arrow keys ↑ ↓)')); hd.title=hd.getAttribute('aria-label');
+        var mt=el('span','mt'); mt.dataset.title=(en()?m.title_en||m.title_ru:m.title_ru||m.title_en)||'—'; mt.textContent=(i+1)+'. '+mt.dataset.title; sm.appendChild(hd); sm.appendChild(mt); d.appendChild(sm);
         var f=el('form'); f.style.cssText='display:grid;gap:10px;margin-top:12px';
         MF.forEach(function(k){f.appendChild(field(tr(k[1],k[2]),k[0],m[k[0]],k[3],k[4]))});
         var row=el('div','btns'), b=el('button','btn sm',tr('Сохранить модуль','Save module')); b.type='submit'; var x=el('button','btn sm ghost',tr('Удалить','Delete')); x.type='button'; row.appendChild(b); row.appendChild(x); f.appendChild(row);
@@ -90,10 +117,19 @@
           if(v.video_url&&!yt(v.video_url)){note(tr('Нужна ссылка на YouTube.','A YouTube link is required.'),1);return}
           var o={}; MF.forEach(function(k){o[k[0]]=v[k[0]]||null}); if(v.video_url) o.video_url='https://youtu.be/'+yt(v.video_url);
           var done=busy(b); sb.from('modules').update(o).eq('id',m.id).then(function(r2){done(!r2.error,locked); var msg=r2.error?tr('Не удалось сохранить модуль.','Could not save the module.'):tr('Модуль сохранён.','Module saved.'); note(msg,!!r2.error); toast(msg,!!r2.error)})};
-        x.addEventListener('click',function(){ if(!confirm(tr('Удалить модуль «','Delete module “')+(m.title_ru||m.title_en||'')+tr('»? Это нельзя отменить.','”? This cannot be undone.'))) return;
-          sb.from('modules').delete().eq('id',m.id).then(function(r2){if(r2.error) note(tr('Не удалось удалить.','Could not delete.'),1); else location.reload()})});
+        x.addEventListener('click',function(){ var nm=m.title_ru||m.title_en||'';
+          if(!M.undo){ if(!confirm(tr('Удалить модуль «','Delete module “')+nm+tr('»? Это нельзя отменить.','”? This cannot be undone.'))) return;
+            sb.from('modules').delete().eq('id',m.id).then(function(r2){if(r2.error) note(tr('Не удалось удалить.','Could not delete.'),1); else location.reload()}); return}
+          d.dataset.gone='1'; var gone=M.collapse(d); renum();
+          M.undo(tr('Модуль «'+nm+'» удалён','Module “'+nm+'” deleted'),tr('Отменить','Undo'),
+            function(){gone.then(function(){delete d.dataset.gone; M.collapse(d,true); renum()})},
+            function(){sb.from('modules').delete().eq('id',m.id).then(function(r2){ if(r2.error){gone.then(function(){delete d.dataset.gone; M.collapse(d,true); renum()}); note(tr('Не удалось удалить.','Could not delete.'),1); toast(tr('Не удалось удалить модуль.','Could not delete the module.'),1)} else {gone.then(function(){d.remove()}); ms=ms.filter(function(z){return z.id!==m.id})} })});
+        });
         d.appendChild(f); box.appendChild(d);
       });
+      var ro=reorderable(box,locked,function(ids,before){
+        sb.rpc('reorder_modules',{p_course:id,p_ids:ids}).then(function(r2){ if(r2.error){ro.restore(before); renum(); toast(tr('Не удалось сохранить порядок.','Could not save the order.'),1)} else {renum(); toast(tr('Порядок модулей сохранён.','Module order saved.'))} })});
+      function renum(){ro.items().forEach(function(d,i){var t=d.querySelector('.mt'); if(t) t.textContent=(i+1)+'. '+t.dataset.title})}
       var add=$('addm'); add.disabled=locked;
       add.onclick=function(){add.disabled=true; var pos=ms.length?Math.max.apply(null,ms.map(function(m){return m.position}))+1:1;
         sb.from('modules').insert({course_id:id,position:pos,title_ru:tr('Новый модуль','New module')}).then(function(r2){if(r2.error){add.disabled=false;note(tr('Не удалось добавить модуль.','Could not add the module.'),1)} else location.reload()})};
