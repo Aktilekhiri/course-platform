@@ -54,15 +54,16 @@
       });
     });
   }
+  var PUR={terms:['условия приняты','terms accepted'],age_14_plus:['возраст 14+','age 14+'],cert_public_check:['проверка сертификата','certificate check'],platform_processing:['согласие (старая версия)','consent (old version)']};
   function consents(){
     var box=$('cons'); box.textContent='';
-    sb.from('consent_log').select('status,consent_version,policy_version,given_at,withdrawn_at,user:profiles(email)').order('given_at',{ascending:false}).limit(50).then(function(r){
+    sb.from('consent_log').select('purpose,status,consent_version,policy_version,given_at,withdrawn_at,user:profiles(email)').order('given_at',{ascending:false}).limit(50).then(function(r){
       if(r.error){note(tr('Не удалось загрузить журнал.','Could not load the log.'),1);return}
       if(!r.data.length){box.appendChild(el('p','muted',tr('Записей нет.','No records.')));return}
       r.data.forEach(function(c){
         var row=el('div','row'), g=el('div','grow');
         g.appendChild(el('b',null,(c.user&&c.user.email)||'—'));
-        g.appendChild(el('small',null,(c.status==='given'?tr('Дано ','Given '):tr('Отозвано ','Withdrawn '))+new Date(c.status==='given'?c.given_at:c.withdrawn_at).toLocaleString()+' · '+c.consent_version+' / '+c.policy_version));
+        g.appendChild(el('small',null,(c.status==='given'?tr('Дано ','Given '):tr('Отозвано ','Withdrawn '))+new Date(c.status==='given'?c.given_at:c.withdrawn_at).toLocaleString()+' · '+(PUR[c.purpose]?tr(PUR[c.purpose][0],PUR[c.purpose][1]):c.purpose)+' · '+c.consent_version));
         row.appendChild(g); box.appendChild(row);
       });
     });
