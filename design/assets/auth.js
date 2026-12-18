@@ -15,8 +15,9 @@
   document.addEventListener('click',function(e){
     var t=e.target.closest('[data-act]'); if(!t) return;
     if(t.dataset.act==='google'||t.dataset.act==='telegram'||t.dataset.act==='magic'){
-      var cb=document.getElementById('cons');
-      if(cb&&!cb.checked){say('Отметьте согласие на обработку данных.','Tick the consent box first.',1);return}
+      var cb=document.getElementById('cons'), ag=document.getElementById('age');
+      if(cb&&!cb.checked){say('Примите Условия использования.','Please accept the Terms of use.',1);return}
+      if(ag&&!ag.checked){say('NextGen доступен с 14 лет.','NextGen is available from age 14.',1);return}
       try{localStorage.setItem('ng-consent-pending',CV)}catch(e){}
     }
     if(t.dataset.act==='google'){
@@ -39,7 +40,8 @@
   var CV=C.consentVersion||'v1';
   function pending(){try{return localStorage.getItem('ng-consent-pending')===CV}catch(e){return false}}
   function clearPending(){try{localStorage.removeItem('ng-consent-pending')}catch(e){}}
-  function record(u,done){sb.from('consent_log').insert({user_id:u.id,consent_version:CV,policy_version:CV,status:'given'}).then(function(){clearPending();if(done) done()})}
+  // Основание для работы платформы — договор (Условия использования), а не согласие. Пишем в журнал: условия приняты и возраст 14+.
+  function record(u,done){sb.from('consent_log').insert(['terms','age_14_plus'].map(function(p){return {user_id:u.id,purpose:p,consent_version:CV,policy_version:CV,status:'given'}})).then(function(){clearPending();if(done) done()})}
   // Выбор роли при первом входе. Если миграция 011 ещё не применена, запрос вернёт ошибку и окно не покажется.
   function roleGate(u){
     sb.from('profiles').select('role_chosen').eq('id',u.id).maybeSingle().then(function(r){
@@ -63,22 +65,26 @@
   function overlay(u){
     var o=document.createElement('div'); o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true'); o.style.cssText='position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.6)';
     var c=document.createElement('div'); c.className='glass pad'; c.style.cssText='max-width:480px;display:grid;gap:14px;background:var(--bg,#0b1220)';
-    var h=document.createElement('h2'); h.textContent=en()?'Consent to data processing':'Согласие на обработку данных'; h.style.margin='0';
-    var l=document.createElement('label'); l.style.cssText='display:flex;gap:10px;align-items:flex-start';
-    var k=document.createElement('input'); k.type='checkbox'; k.style.cssText='width:20px;min-height:20px;flex:none'; l.appendChild(k);
-    var sp=document.createElement('span'); sp.appendChild(document.createTextNode(en()?'I agree to the processing of my personal data in accordance with the NextGen ':'Я согласен на обработку моих персональных данных в соответствии с '));
-    var a=document.createElement('a'); a.href='privacy.html'; a.target='_blank'; a.rel='noopener'; a.textContent=en()?'Privacy Policy':'Политикой конфиденциальности NextGen'; a.style.textDecoration='underline'; sp.appendChild(a); l.appendChild(sp);
+    var h=document.createElement('h2'); h.textContent=en()?'NextGen terms':'Условия NextGen'; h.style.margin='0';
+    function box(parts){var l=document.createElement('label'); l.style.cssText='display:flex;gap:10px;align-items:flex-start';
+      var k=document.createElement('input'); k.type='checkbox'; k.style.cssText='width:20px;min-height:20px;flex:none'; l.appendChild(k);
+      var sp=document.createElement('span'); parts.forEach(function(p){ if(typeof p==='string') sp.appendChild(document.createTextNode(p)); else {var a=document.createElement('a'); a.href=p[0]; a.target='_blank'; a.rel='noopener'; a.textContent=p[1]; a.style.textDecoration='underline'; sp.appendChild(a)} });
+      l.appendChild(sp); return [l,k]}
+    var t=box(en()?['I accept the ',['terms.html','Terms of use'],' and have read the ',['privacy.html','Privacy Policy']]:['Я принимаю ',['terms.html','Условия использования'],' и прочитал(а) ',['privacy.html','Политику конфиденциальности']]);
+    var g=box([en()?'I am 14 or older':'Мне исполнилось 14 лет']);
     var m=document.createElement('p'); m.className='muted'; m.style.margin='0'; m.setAttribute('role','status');
     var r=document.createElement('div'); r.className='btns';
     var ok=document.createElement('button'); ok.className='btn'; ok.textContent=en()?'Accept and continue':'Принять и продолжить';
     var no=document.createElement('button'); no.className='btn ghost'; no.textContent=en()?'Sign out':'Выйти';
-    ok.onclick=function(){ if(!k.checked){m.textContent=en()?'Tick the box to continue.':'Отметьте согласие, чтобы продолжить.';return} ok.disabled=true; record(u,function(){o.remove(); roleGate(u)}) };
+    ok.onclick=function(){ if(!t[1].checked){m.textContent=en()?'Accept the Terms of use to continue.':'Чтобы продолжить, примите Условия использования.';return}
+      if(!g[1].checked){m.textContent=en()?'NextGen is available from age 14.':'NextGen доступен с 14 лет.';return}
+      ok.disabled=true; record(u,function(){o.remove(); roleGate(u)}) };
     no.onclick=function(){sb.auth.signOut().then(function(){location.href='index.html'})};
-    r.appendChild(ok); r.appendChild(no); [h,l,m,r].forEach(function(x){c.appendChild(x)}); o.appendChild(c); document.body.appendChild(o); k.focus();
+    r.appendChild(ok); r.appendChild(no); [h,t[0],g[0],m,r].forEach(function(x){c.appendChild(x)}); o.appendChild(c); document.body.appendChild(o); t[1].focus();
   }
   function consentGate(u){
-    if(/(privacy|terms|partner-terms)\.html$/.test(location.pathname)) return;
-    sb.from('consent_log').select('status,consent_version').eq('user_id',u.id).order('given_at',{ascending:false}).limit(1).then(function(r){
+    if(/(privacy|terms|partner-terms|verify)\.html$/.test(location.pathname)) return;
+    sb.from('consent_log').select('status,consent_version').eq('user_id',u.id).eq('purpose','terms').order('given_at',{ascending:false}).limit(1).then(function(r){
       if(r.error) return;
       var l=r.data&&r.data[0];
       if(l&&l.status==='given'&&l.consent_version===CV){roleGate(u);return}
