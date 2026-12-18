@@ -22,7 +22,7 @@ Technical implementation is not legal confirmation. This file tracks what is don
 - Self-declared "14+" checkbox is not verification. Residual risk; accepted for now.
 - Paid courses: before launch, decide how parental consent is obtained and recorded.
 - Processor terms (art. 86): mapped in `docs/processors.md`. Anthropic's DPA is part of its Commercial Terms (nothing to sign); Supabase's DPA is part of its Terms, signed copy via the dashboard or support. Owner's steps: listed in that file, section 5.
-- Protection level under Cabinet resolution No. 384 (2 June 2026): provisional green level and measures in `docs/protection-level.md`. Official text of No. 384 not yet read; confirm with it and the agency's self-assessment. Gaps: daily backup (Free plan has none), change log for main tables, Security Advisor warnings.
+- Protection level under Cabinet resolution No. 384 (2 June 2026): provisional green level and measures in `docs/protection-level.md`. Official text of No. 384 not yet read; confirm with it and the agency's self-assessment. Gaps: daily backup (Free plan has none). Change log and Security Advisor fixes are in `supabase/013_security_and_change_log.sql`, not yet applied; leaked password protection needs the Pro plan.
 - Incident plan: `docs/incident-response.md` (72-hour notice, art. 63 part 7 template, user notice, incident log).
 - Terms section 8 (law and disputes): wording to be checked by a lawyer.
 - `guardian_consents` table exists and is unused; keep or drop when under-14 access is decided.
