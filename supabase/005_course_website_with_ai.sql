@@ -14,15 +14,15 @@ begin
   insert into public.modules(course_id,position,title_ru,title_en,theory_ru,theory_en,practice_ru,practice_en,homework_ru,homework_en) values
   (cid,1,$q$Знакомство: ИИ как напарник$q$,$q$AI as your partner$q$,$q$ИИ-ассистент — это напарник, который быстро пишет черновики, объясняет непонятное и предлагает варианты. Он не знает вашей цели, пока вы её не назвали, и иногда уверенно ошибается.
 
-Хороший запрос состоит из четырёх частей: кто вы и что делаете, что именно нужно получить, ограничения (объём, стиль, технологии), формат ответа. Чем точнее запрос, тем меньше правок.
+Хороший запрос удобно строить по формуле из пяти частей: роль (кем должен быть ИИ), задача (что именно сделать), контекст (для кого и для чего), формат (что вы хотите получить) и ограничения (чего делать не нужно). Чем меньше ИИ приходится угадывать, тем меньше правок.
 
 Ответ ИИ всегда проверяйте: запускайте код, сверяйте факты, просите объяснить решение простыми словами. Решение принимаете вы.$q$,$q$An AI assistant is a partner that quickly writes drafts, explains things and suggests options. It does not know your goal until you say it, and sometimes it is confidently wrong.
 
-A good prompt has four parts: who you are and what you are doing, exactly what you need, constraints (length, style, technology), and the answer format. The more precise the prompt, the fewer edits you make.
+A good prompt follows a five-part formula: role (who the AI should be), task (what exactly to do), context (for whom and why), format (what you want to receive) and constraints (what it should not do). The less the AI has to guess, the fewer edits you make.
 
-Always check the answer: run the code, verify facts, ask for an explanation in plain words. You make the decision.$q$,$q$Откройте любой ИИ-ассистент. Попросите его объяснить, что такое сайт и из чего он состоит, для человека без опыта. Затем уточните запрос по четырём частям из теории и сравните два ответа.
+Always check the answer: run the code, verify facts, ask for an explanation in plain words. You make the decision.$q$,$q$Откройте любой ИИ-ассистент. Попросите его объяснить, что такое сайт и из чего он состоит, для человека без опыта. Затем уточните запрос по формуле из пяти частей (см. теорию) и сравните два ответа.
 
-Отправьте: оба запроса, оба ответа (текстом или скриншотом) и 2–3 предложения о том, что стало лучше после уточнения.$q$,$q$Open any AI assistant. Ask it to explain what a website is and what it consists of, for a complete beginner. Then refine the prompt using the four parts from the theory and compare the two answers.
+Отправьте: оба запроса, оба ответа (текстом или скриншотом) и 2–3 предложения о том, что стало лучше после уточнения.$q$,$q$Open any AI assistant. Ask it to explain what a website is and what it consists of, for a complete beginner. Then refine the prompt with the five-part formula from the theory and compare the two answers.
 
 Submit: both prompts, both answers (text or screenshot) and 2–3 sentences on what improved after you refined it.$q$,$q$Придумайте тему сайта, который вы хотите сделать в этом курсе (например, магазин, портфолио, сайт кафе). Напишите 3 вопроса, которые вы зададите ИИ, чтобы лучше понять эту тему.$q$,$q$Pick the topic of the website you want to build in this course (for example a shop, a portfolio, a café site). Write 3 questions you will ask the AI to understand that topic better.$q$),
   (cid,2,$q$Планирование сайта$q$,$q$Planning your website$q$,$q$Сайт начинается не с кода, а с ответов на вопросы: для кого он, что человек должен сделать на нём (купить, записаться, прочитать) и чем вы отличаетесь от других.
